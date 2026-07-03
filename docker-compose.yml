@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: interview_ai
+    ports:
+      - "5433:5432"
+    volumes:
+      - interview_ai_pgdata:/var/lib/postgresql/data
+
+volumes:
+  interview_ai_pgdata:

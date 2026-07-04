@@ -1,3 +1,4 @@
+import type { ExperienceLevel } from '@prisma/client';
 import type { EvaluationResult } from '@interview-ai/shared-types';
 
 export interface RubricCompetency {
@@ -22,6 +23,7 @@ export interface InterviewTurnRecord {
 
 export interface NextQuestionInput {
   role: string;
+  experienceLevel: ExperienceLevel;
   skills: string[];
   jdText: string | null;
   turns: InterviewTurnRecord[];
@@ -29,6 +31,7 @@ export interface NextQuestionInput {
 
 export interface InterviewEvaluationInput {
   role: string;
+  experienceLevel: ExperienceLevel;
   skills: string[];
   jdText: string | null;
   turns: InterviewTurnRecord[];

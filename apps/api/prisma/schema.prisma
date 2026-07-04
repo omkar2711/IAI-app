@@ -7,12 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  learner
+  instructor
+  admin
+}
+
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String?
+  googleId     String?   @unique
   name         String
-  createdAt    DateTime @default(now())
+  role         UserRole  @default(learner)
+  createdAt    DateTime  @default(now())
 
   submissions       Submission[]
   interviewSessions InterviewSession[]
@@ -103,16 +111,24 @@ enum InterviewStatus {
   abandoned
 }
 
+enum ExperienceLevel {
+  fresher
+  junior
+  mid
+  senior
+}
+
 model InterviewSession {
-  id            String           @id @default(uuid())
-  userId        String           @map("user_id")
-  role          String
-  skills        String[]
-  jdText        String?          @map("jd_text")
-  status        InterviewStatus  @default(in_progress)
-  questionCount Int              @default(0) @map("question_count")
-  startedAt     DateTime         @default(now()) @map("started_at")
-  endedAt       DateTime?        @map("ended_at")
+  id              String           @id @default(uuid())
+  userId          String           @map("user_id")
+  role            String
+  experienceLevel ExperienceLevel  @default(fresher) @map("experience_level")
+  skills          String[]
+  jdText          String?          @map("jd_text")
+  status          InterviewStatus  @default(in_progress)
+  questionCount   Int              @default(0) @map("question_count")
+  startedAt       DateTime         @default(now()) @map("started_at")
+  endedAt         DateTime?        @map("ended_at")
 
   user       User                 @relation(fields: [userId], references: [id])
   turns      InterviewTurn[]

@@ -34,6 +34,11 @@ export class InterviewsController {
     return this.interviewsService.submitAnswer(user.userId, id, dto);
   }
 
+  @Get()
+  findAll(@CurrentUser() user: { userId: string }) {
+    return this.interviewsService.findAllForUser(user.userId);
+  }
+
   @Get(':id')
   findOne(@CurrentUser() user: { userId: string }, @Param('id') id: string) {
     return this.interviewsService.findOne(id, user.userId);

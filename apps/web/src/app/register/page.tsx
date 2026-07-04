@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -24,6 +25,20 @@ export default function RegisterPage() {
       router.push("/practice");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const onGoogleCredential = async (idToken: string) => {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const result = await api.googleLogin({ idToken, role: "learner" });
+      setAuth(result);
+      router.push("/practice");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Google sign-in failed");
     } finally {
       setIsSubmitting(false);
     }
@@ -72,6 +87,14 @@ export default function RegisterPage() {
           {isSubmitting ? "Creating account..." : "Sign up"}
         </button>
       </form>
+
+      <div className="my-5 flex items-center gap-3 text-xs text-black/40 dark:text-white/40">
+        <div className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+        or
+        <div className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+      </div>
+
+      <GoogleSignInButton role="learner" onCredential={onGoogleCredential} />
     </div>
   );
 }

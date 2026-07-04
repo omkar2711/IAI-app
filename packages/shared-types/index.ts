@@ -1,5 +1,7 @@
 export type QuestionCategory = "dsa" | "system_design" | "behavioral";
 export type QuestionDifficulty = "easy" | "medium" | "hard";
+export type UserRole = "learner" | "instructor" | "admin";
+export type ExperienceLevel = "fresher" | "junior" | "mid" | "senior";
 
 export interface Question {
   id: string;

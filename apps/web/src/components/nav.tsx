@@ -13,8 +13,17 @@ export function Nav() {
           Interview AI
         </Link>
         <nav className="flex items-center gap-4 text-sm">
-          <Link href="/practice">Practice</Link>
-          <Link href="/interview">Mock interview</Link>
+          {!user || user.role === "learner" ? (
+            <>
+              <Link href="/practice">Practice</Link>
+              <Link href="/interview">Mock interview</Link>
+              {user && <Link href="/history">History</Link>}
+            </>
+          ) : user.role === "instructor" ? (
+            <Link href="/instructor">Instructor dashboard</Link>
+          ) : (
+            <Link href="/admin">Admin dashboard</Link>
+          )}
           {isLoading ? null : user ? (
             <>
               <span className="text-black/60 dark:text-white/60">

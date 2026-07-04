@@ -2,10 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import type { ExperienceLevel } from "@interview-ai/shared-types";
 import { api, ApiError, type EvaluationPayload } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { InterviewRoom } from "@/components/interview-room";
 import { EvaluationResultView } from "@/components/evaluation-result";
+
+const EXPERIENCE_LEVELS: { value: ExperienceLevel; label: string }[] = [
+  { value: "fresher", label: "Fresher (0-1 yrs)" },
+  { value: "junior", label: "Junior (1-3 yrs)" },
+  { value: "mid", label: "Mid-level (3-6 yrs)" },
+  { value: "senior", label: "Senior (6+ yrs)" },
+];
 
 type Stage =
   | { name: "setup" }
@@ -23,6 +31,7 @@ export default function InterviewPage() {
   const { token, user, isLoading: authLoading } = useAuth();
 
   const [role, setRole] = useState("");
+  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>("fresher");
   const [skills, setSkills] = useState("");
   const [jdText, setJdText] = useState("");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
@@ -56,6 +65,7 @@ export default function InterviewPage() {
 
       const result = await api.startInterview(token, {
         role,
+        experienceLevel,
         skills: skills
           .split(",")
           .map((s) => s.trim())
@@ -164,6 +174,20 @@ export default function InterviewPage() {
             onChange={(e) => setRole(e.target.value)}
             required
           />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Experience level
+          <select
+            className="rounded border border-black/15 px-3 py-2 dark:border-white/15 dark:bg-transparent"
+            value={experienceLevel}
+            onChange={(e) => setExperienceLevel(e.target.value as ExperienceLevel)}
+          >
+            {EXPERIENCE_LEVELS.map((lvl) => (
+              <option key={lvl.value} value={lvl.value}>
+                {lvl.label}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Skills (comma-separated, optional)

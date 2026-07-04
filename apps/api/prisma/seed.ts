@@ -1,6 +1,32 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, UserRole } from "@prisma/client";
+import * as bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
+
+const DEV_SEED_PASSWORD = "ChangeMe123!";
+
+async function seedRoleAccount(role: UserRole, envVar: string) {
+  const email = (process.env[envVar] ?? "").split(",")[0]?.trim();
+  if (!email) {
+    console.log(`Skipping ${role} seed account — ${envVar} not set.`);
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(DEV_SEED_PASSWORD, 10);
+  await prisma.user.upsert({
+    where: { email },
+    update: { role },
+    create: {
+      email,
+      name: `${role[0].toUpperCase()}${role.slice(1)} (seed)`,
+      passwordHash,
+      role,
+    },
+  });
+  console.log(
+    `Seeded ${role} account: ${email} / password: ${DEV_SEED_PASSWORD}`,
+  );
+}
 
 const technicalRubric = {
   name: "Technical answer rubric",
@@ -201,26 +227,34 @@ const behavioralQuestions = [
 ];
 
 async function main() {
-  const technical = await prisma.rubric.create({ data: technicalRubric });
-  const behavioral = await prisma.rubric.create({ data: behavioralRubric });
+  const existingQuestionCount = await prisma.question.count();
+  if (existingQuestionCount > 0) {
+    console.log("Questions already seeded, skipping rubric/question seed.");
+  } else {
+    const technical = await prisma.rubric.create({ data: technicalRubric });
+    const behavioral = await prisma.rubric.create({ data: behavioralRubric });
 
-  for (const q of dsaQuestions) {
-    await prisma.question.create({
-      data: { ...q, category: "dsa", rubricId: technical.id },
-    });
+    for (const q of dsaQuestions) {
+      await prisma.question.create({
+        data: { ...q, category: "dsa", rubricId: technical.id },
+      });
+    }
+
+    for (const q of systemDesignQuestions) {
+      await prisma.question.create({
+        data: { ...q, category: "system_design", rubricId: technical.id },
+      });
+    }
+
+    for (const q of behavioralQuestions) {
+      await prisma.question.create({
+        data: { ...q, category: "behavioral", rubricId: behavioral.id },
+      });
+    }
   }
 
-  for (const q of systemDesignQuestions) {
-    await prisma.question.create({
-      data: { ...q, category: "system_design", rubricId: technical.id },
-    });
-  }
-
-  for (const q of behavioralQuestions) {
-    await prisma.question.create({
-      data: { ...q, category: "behavioral", rubricId: behavioral.id },
-    });
-  }
+  await seedRoleAccount("instructor", "INSTRUCTOR_EMAILS");
+  await seedRoleAccount("admin", "ADMIN_EMAILS");
 
   console.log("Seed complete.");
 }

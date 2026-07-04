@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { ExperienceLevel } from '@prisma/client';
 import { LLM_PROVIDER } from './evaluation.types';
 import type { InterviewTurnRecord, LlmProvider } from './evaluation.types';
 
 interface InterviewContext {
   role: string;
+  experienceLevel: ExperienceLevel;
   skills: string[];
   jdText: string | null;
   turns: InterviewTurnRecord[];

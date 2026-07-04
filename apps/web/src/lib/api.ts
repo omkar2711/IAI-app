@@ -1,4 +1,4 @@
-import type { EvaluationResult, Question, QuestionCategory, QuestionDifficulty } from "@interview-ai/shared-types";
+import type { EvaluationResult, ExperienceLevel, Question, QuestionCategory, QuestionDifficulty, UserRole } from "@interview-ai/shared-types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -40,6 +40,7 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  role: UserRole;
 }
 
 export interface AuthResponse {
@@ -71,6 +72,38 @@ export interface SubmissionWithEvaluation {
   evaluation: EvaluationPayload | null;
 }
 
+export interface SubmissionHistoryItem {
+  id: string;
+  answerText: string;
+  status: "pending" | "scoring" | "scored" | "failed";
+  createdAt: string;
+  question: {
+    id: string;
+    title: string;
+    category: QuestionCategory;
+    difficulty: QuestionDifficulty;
+  };
+  evaluation: EvaluationPayload | null;
+}
+
+export interface InterviewTurnItem {
+  turnNumber: number;
+  question: string;
+  answerText: string | null;
+}
+
+export interface InterviewHistoryItem {
+  id: string;
+  role: string;
+  experienceLevel: ExperienceLevel;
+  status: "in_progress" | "completed" | "abandoned";
+  questionCount: number;
+  startedAt: string;
+  endedAt: string | null;
+  turns: InterviewTurnItem[];
+  evaluation: EvaluationPayload | null;
+}
+
 export interface StartInterviewResponse {
   sessionId: string;
   question: string;
@@ -90,8 +123,14 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  login: (data: { email: string; password: string }) =>
+  login: (data: { email: string; password: string; role: UserRole }) =>
     request<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  googleLogin: (data: { idToken: string; role: UserRole }) =>
+    request<AuthResponse>("/auth/google", {
       method: "POST",
       body: JSON.stringify(data),
     }),
@@ -124,7 +163,12 @@ export const api = {
 
   startInterview: (
     token: string,
-    data: { role: string; skills?: string[]; jdText?: string },
+    data: {
+      role: string;
+      experienceLevel: ExperienceLevel;
+      skills?: string[];
+      jdText?: string;
+    },
   ) =>
     request<StartInterviewResponse>(
       "/interviews",
@@ -138,6 +182,12 @@ export const api = {
       { method: "POST", body: JSON.stringify({ answerText }) },
       token,
     ),
+
+  listSubmissions: (token: string) =>
+    request<SubmissionHistoryItem[]>("/submissions", {}, token),
+
+  listInterviews: (token: string) =>
+    request<InterviewHistoryItem[]>("/interviews", {}, token),
 };
 
 export type { EvaluationResult };

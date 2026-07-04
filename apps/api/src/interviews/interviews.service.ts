@@ -30,6 +30,7 @@ export class InterviewsService {
       data: {
         userId,
         role: dto.role,
+        experienceLevel: dto.experienceLevel,
         skills,
         jdText,
         questionCount: 1,
@@ -83,6 +84,7 @@ export class InterviewsService {
 
     const context = {
       role: session.role,
+      experienceLevel: session.experienceLevel,
       skills: session.skills,
       jdText: session.jdText,
       turns: answeredTurns.map((t) => ({
@@ -137,6 +139,17 @@ export class InterviewsService {
       question: nextQuestion,
       questionNumber: nextTurnNumber,
     };
+  }
+
+  findAllForUser(userId: string) {
+    return this.prisma.interviewSession.findMany({
+      where: { userId },
+      include: {
+        evaluation: true,
+        turns: { orderBy: { turnNumber: 'asc' } },
+      },
+      orderBy: { startedAt: 'desc' },
+    });
   }
 
   async findOne(id: string, userId: string) {

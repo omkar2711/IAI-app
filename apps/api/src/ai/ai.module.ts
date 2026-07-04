@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EvaluationService } from './evaluation.service';
+import { InterviewConductorService } from './interview-conductor.service';
 import { LLM_PROVIDER } from './evaluation.types';
 import { GroqProvider } from './groq.provider';
 import { GeminiProvider } from './gemini.provider';
@@ -23,7 +24,8 @@ import { GeminiProvider } from './gemini.provider';
       },
     },
     EvaluationService,
+    InterviewConductorService,
   ],
-  exports: [EvaluationService],
+  exports: [EvaluationService, InterviewConductorService],
 })
 export class AiModule {}

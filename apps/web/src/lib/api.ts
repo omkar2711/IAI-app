@@ -54,20 +54,34 @@ export interface QuestionListItem {
   difficulty: QuestionDifficulty;
 }
 
+export interface EvaluationPayload {
+  overallScore: number;
+  competencyScores: Record<
+    string,
+    { score: number; evidenceQuote: string; justification: string }
+  >;
+  strengths: string[];
+  improvements: string[];
+  actionableTip: string;
+}
+
 export interface SubmissionWithEvaluation {
   id: string;
   status: "pending" | "scoring" | "scored" | "failed";
-  evaluation: {
-    overallScore: number;
-    competencyScores: Record<
-      string,
-      { score: number; evidenceQuote: string; justification: string }
-    >;
-    strengths: string[];
-    improvements: string[];
-    actionableTip: string;
-  } | null;
+  evaluation: EvaluationPayload | null;
 }
+
+export interface StartInterviewResponse {
+  sessionId: string;
+  question: string;
+  questionNumber: number;
+  totalQuestions: number;
+  timeLimitMinutes: number;
+}
+
+export type SubmitInterviewAnswerResponse =
+  | { done: false; question: string; questionNumber: number }
+  | { done: true; evaluation: EvaluationPayload };
 
 export const api = {
   register: (data: { email: string; password: string; name: string }) =>
@@ -105,6 +119,23 @@ export const api = {
     request<SubmissionWithEvaluation>(
       "/submissions",
       { method: "POST", body: JSON.stringify(data) },
+      token,
+    ),
+
+  startInterview: (
+    token: string,
+    data: { role: string; skills?: string[]; jdText?: string },
+  ) =>
+    request<StartInterviewResponse>(
+      "/interviews",
+      { method: "POST", body: JSON.stringify(data) },
+      token,
+    ),
+
+  submitInterviewAnswer: (token: string, sessionId: string, answerText: string) =>
+    request<SubmitInterviewAnswerResponse>(
+      `/interviews/${sessionId}/answer`,
+      { method: "POST", body: JSON.stringify({ answerText }) },
       token,
     ),
 };

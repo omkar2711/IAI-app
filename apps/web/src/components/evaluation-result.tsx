@@ -1,16 +1,18 @@
-import type { SubmissionWithEvaluation } from "@/lib/api";
+import type { EvaluationPayload } from "@/lib/api";
 
 export function EvaluationResultView({
   evaluation,
+  title = "Evaluation",
 }: {
-  evaluation: NonNullable<SubmissionWithEvaluation["evaluation"]>;
+  evaluation: EvaluationPayload;
+  title?: string;
 }) {
   const competencyEntries = Object.entries(evaluation.competencyScores);
 
   return (
     <div className="mt-8 flex flex-col gap-6 rounded border border-black/10 p-5 dark:border-white/10">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Evaluation</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         <span className="text-2xl font-semibold">
           {evaluation.overallScore.toFixed(1)}
           <span className="text-sm font-normal text-black/50 dark:text-white/50">

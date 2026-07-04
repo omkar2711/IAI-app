@@ -14,6 +14,7 @@ export function Nav() {
         </Link>
         <nav className="flex items-center gap-4 text-sm">
           <Link href="/practice">Practice</Link>
+          <Link href="/interview">Mock interview</Link>
           {isLoading ? null : user ? (
             <>
               <span className="text-black/60 dark:text-white/60">

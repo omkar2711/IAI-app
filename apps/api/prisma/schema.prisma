@@ -14,7 +14,8 @@ model User {
   name         String
   createdAt    DateTime @default(now())
 
-  submissions Submission[]
+  submissions       Submission[]
+  interviewSessions InterviewSession[]
 
   @@map("users")
 }
@@ -94,4 +95,57 @@ model Evaluation {
   submission Submission @relation(fields: [submissionId], references: [id])
 
   @@map("evaluations")
+}
+
+enum InterviewStatus {
+  in_progress
+  completed
+  abandoned
+}
+
+model InterviewSession {
+  id            String           @id @default(uuid())
+  userId        String           @map("user_id")
+  role          String
+  skills        String[]
+  jdText        String?          @map("jd_text")
+  status        InterviewStatus  @default(in_progress)
+  questionCount Int              @default(0) @map("question_count")
+  startedAt     DateTime         @default(now()) @map("started_at")
+  endedAt       DateTime?        @map("ended_at")
+
+  user       User                 @relation(fields: [userId], references: [id])
+  turns      InterviewTurn[]
+  evaluation InterviewEvaluation?
+
+  @@map("interview_sessions")
+}
+
+model InterviewTurn {
+  id         String   @id @default(uuid())
+  sessionId  String   @map("session_id")
+  turnNumber Int      @map("turn_number")
+  question   String
+  answerText String?  @map("answer_text")
+  createdAt  DateTime @default(now())
+
+  session InterviewSession @relation(fields: [sessionId], references: [id])
+
+  @@map("interview_turns")
+}
+
+model InterviewEvaluation {
+  id               String   @id @default(uuid())
+  sessionId        String   @unique @map("session_id")
+  overallScore     Float    @map("overall_score")
+  competencyScores Json     @map("competency_scores")
+  strengths        String[]
+  improvements     String[]
+  actionableTip    String   @map("actionable_tip")
+  modelUsed        String   @map("model_used")
+  createdAt        DateTime @default(now())
+
+  session InterviewSession @relation(fields: [sessionId], references: [id])
+
+  @@map("interview_evaluations")
 }

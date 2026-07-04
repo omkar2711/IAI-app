@@ -7,7 +7,18 @@ import {
   RawEvaluationOutput,
   toEvaluationResult,
 } from './evaluation-schema';
-import { EvaluationInput, LlmProvider } from './evaluation.types';
+import {
+  INTERVIEW_CONDUCTOR_SYSTEM_PROMPT,
+  INTERVIEW_EVALUATOR_SYSTEM_PROMPT,
+  buildInterviewEvaluationPrompt,
+  buildNextQuestionPrompt,
+} from './interview-prompt';
+import {
+  EvaluationInput,
+  InterviewEvaluationInput,
+  LlmProvider,
+  NextQuestionInput,
+} from './evaluation.types';
 
 const TOOL_NAME = 'submit_evaluation';
 
@@ -31,20 +42,20 @@ export class GroqProvider implements LlmProvider {
     return this.client;
   }
 
-  async evaluate(input: EvaluationInput) {
+  private async runStructuredEvaluation(systemPrompt: string, userPrompt: string) {
     const completion = await this.getClient().chat.completions.create({
       model: this.modelName,
       temperature: 0.2,
       messages: [
-        { role: 'system', content: EVALUATION_SYSTEM_PROMPT },
-        { role: 'user', content: buildEvaluationUserPrompt(input) },
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
       ],
       tools: [
         {
           type: 'function',
           function: {
             name: TOOL_NAME,
-            description: 'Submit the structured interview answer evaluation',
+            description: 'Submit the structured evaluation',
             parameters: EVALUATION_JSON_SCHEMA,
           },
         },
@@ -61,5 +72,36 @@ export class GroqProvider implements LlmProvider {
 
     const raw = JSON.parse(toolCall.function.arguments) as RawEvaluationOutput;
     return toEvaluationResult(raw);
+  }
+
+  evaluate(input: EvaluationInput) {
+    return this.runStructuredEvaluation(
+      EVALUATION_SYSTEM_PROMPT,
+      buildEvaluationUserPrompt(input),
+    );
+  }
+
+  evaluateInterview(input: InterviewEvaluationInput) {
+    return this.runStructuredEvaluation(
+      INTERVIEW_EVALUATOR_SYSTEM_PROMPT,
+      buildInterviewEvaluationPrompt(input),
+    );
+  }
+
+  async generateNextQuestion(input: NextQuestionInput): Promise<string> {
+    const completion = await this.getClient().chat.completions.create({
+      model: this.modelName,
+      temperature: 0.6,
+      messages: [
+        { role: 'system', content: INTERVIEW_CONDUCTOR_SYSTEM_PROMPT },
+        { role: 'user', content: buildNextQuestionPrompt(input) },
+      ],
+    });
+
+    const question = completion.choices[0]?.message?.content?.trim();
+    if (!question) {
+      throw new InternalServerErrorException('Groq did not return a question');
+    }
+    return question;
   }
 }

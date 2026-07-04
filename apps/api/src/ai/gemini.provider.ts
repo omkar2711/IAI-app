@@ -3,7 +3,18 @@ import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 import { EVALUATION_SYSTEM_PROMPT, buildEvaluationUserPrompt } from './prompt';
 import { RawEvaluationOutput, toEvaluationResult } from './evaluation-schema';
-import { EvaluationInput, LlmProvider } from './evaluation.types';
+import {
+  INTERVIEW_CONDUCTOR_SYSTEM_PROMPT,
+  INTERVIEW_EVALUATOR_SYSTEM_PROMPT,
+  buildInterviewEvaluationPrompt,
+  buildNextQuestionPrompt,
+} from './interview-prompt';
+import {
+  EvaluationInput,
+  InterviewEvaluationInput,
+  LlmProvider,
+  NextQuestionInput,
+} from './evaluation.types';
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: SchemaType.OBJECT,
@@ -55,10 +66,10 @@ export class GeminiProvider implements LlmProvider {
     return this.client;
   }
 
-  async evaluate(input: EvaluationInput) {
+  private async runStructuredEvaluation(systemPrompt: string, userPrompt: string) {
     const model = this.getClient().getGenerativeModel({
       model: this.modelName,
-      systemInstruction: EVALUATION_SYSTEM_PROMPT,
+      systemInstruction: systemPrompt,
       generationConfig: {
         temperature: 0.2,
         responseMimeType: 'application/json',
@@ -66,9 +77,7 @@ export class GeminiProvider implements LlmProvider {
       },
     });
 
-    const result = await model.generateContent(
-      buildEvaluationUserPrompt(input),
-    );
+    const result = await model.generateContent(userPrompt);
     const text = result.response.text();
     if (!text) {
       throw new InternalServerErrorException(
@@ -78,5 +87,34 @@ export class GeminiProvider implements LlmProvider {
 
     const raw = JSON.parse(text) as RawEvaluationOutput;
     return toEvaluationResult(raw);
+  }
+
+  evaluate(input: EvaluationInput) {
+    return this.runStructuredEvaluation(
+      EVALUATION_SYSTEM_PROMPT,
+      buildEvaluationUserPrompt(input),
+    );
+  }
+
+  evaluateInterview(input: InterviewEvaluationInput) {
+    return this.runStructuredEvaluation(
+      INTERVIEW_EVALUATOR_SYSTEM_PROMPT,
+      buildInterviewEvaluationPrompt(input),
+    );
+  }
+
+  async generateNextQuestion(input: NextQuestionInput): Promise<string> {
+    const model = this.getClient().getGenerativeModel({
+      model: this.modelName,
+      systemInstruction: INTERVIEW_CONDUCTOR_SYSTEM_PROMPT,
+      generationConfig: { temperature: 0.6 },
+    });
+
+    const result = await model.generateContent(buildNextQuestionPrompt(input));
+    const question = result.response.text()?.trim();
+    if (!question) {
+      throw new InternalServerErrorException('Gemini did not return a question');
+    }
+    return question;
   }
 }

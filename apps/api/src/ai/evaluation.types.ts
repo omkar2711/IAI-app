@@ -15,9 +15,30 @@ export interface EvaluationInput {
   answerText: string;
 }
 
+export interface InterviewTurnRecord {
+  question: string;
+  answerText: string | null;
+}
+
+export interface NextQuestionInput {
+  role: string;
+  skills: string[];
+  jdText: string | null;
+  turns: InterviewTurnRecord[];
+}
+
+export interface InterviewEvaluationInput {
+  role: string;
+  skills: string[];
+  jdText: string | null;
+  turns: InterviewTurnRecord[];
+}
+
 export interface LlmProvider {
   readonly modelName: string;
   evaluate(input: EvaluationInput): Promise<EvaluationResult>;
+  generateNextQuestion(input: NextQuestionInput): Promise<string>;
+  evaluateInterview(input: InterviewEvaluationInput): Promise<EvaluationResult>;
 }
 
 export const LLM_PROVIDER = Symbol('LLM_PROVIDER');

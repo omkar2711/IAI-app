@@ -16,7 +16,14 @@ export function buildEvaluationUserPrompt(input: EvaluationInput): string {
       ? input.idealAnswerPoints.map((p) => `- ${p}`).join('\n')
       : '(none provided)';
 
-  return `## Question: ${input.questionTitle}
+  const framingNote =
+    input.questionType === 'code'
+      ? "The candidate's answer is source code (or code plus explanation). Review it the way a senior engineer would in code review: check correctness of the logic, edge case handling, time/space complexity, and code quality/readability — not just whether it looks plausible."
+      : "The candidate's answer is a written explanation. Judge the clarity and correctness of their reasoning.";
+
+  return `${framingNote}
+
+## Question: ${input.questionTitle}
 ${input.questionPrompt}
 
 ## Points a strong answer would cover

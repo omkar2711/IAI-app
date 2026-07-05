@@ -29,6 +29,11 @@ export class SubmissionsController {
     return this.submissionsService.findAllForUser(user.userId);
   }
 
+  @Get('progress')
+  getProgress(@CurrentUser() user: { userId: string }) {
+    return this.submissionsService.getProgressForUser(user.userId);
+  }
+
   @Get(':id')
   findOne(
     @CurrentUser() user: { userId: string },

@@ -1,4 +1,4 @@
-import type { EvaluationResult, ExperienceLevel, Question, QuestionCategory, QuestionDifficulty, UserRole } from "@interview-ai/shared-types";
+import type { EvaluationResult, ExperienceLevel, Question, QuestionDifficulty, QuestionReviewStatus, QuestionType, Track, UserRole } from "@interview-ai/shared-types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -51,8 +51,9 @@ export interface AuthResponse {
 export interface QuestionListItem {
   id: string;
   title: string;
-  category: QuestionCategory;
+  type: QuestionType;
   difficulty: QuestionDifficulty;
+  track: { slug: string; name: string };
 }
 
 export interface EvaluationPayload {
@@ -70,20 +71,30 @@ export interface SubmissionWithEvaluation {
   id: string;
   status: "pending" | "scoring" | "scored" | "failed";
   evaluation: EvaluationPayload | null;
+  idealAnswerPoints: string[];
 }
 
 export interface SubmissionHistoryItem {
   id: string;
-  answerText: string;
+  answerText: string | null;
+  selectedOption: number | null;
   status: "pending" | "scoring" | "scored" | "failed";
   createdAt: string;
   question: {
     id: string;
     title: string;
-    category: QuestionCategory;
+    type: QuestionType;
     difficulty: QuestionDifficulty;
+    mcqOptions: string[];
+    idealAnswerPoints: string[];
+    track: { slug: string; name: string };
   };
   evaluation: EvaluationPayload | null;
+}
+
+export interface SubmissionProgress {
+  questions: Record<string, { bestScore: number; attempts: number }>;
+  tracks: Record<string, { attemptedCount: number; avgScore: number }>;
 }
 
 export interface InterviewTurnItem {
@@ -116,6 +127,54 @@ export type SubmitInterviewAnswerResponse =
   | { done: false; question: string; questionNumber: number }
   | { done: true; evaluation: EvaluationPayload };
 
+export interface InstructorQuestionItem {
+  id: string;
+  title: string;
+  type: QuestionType;
+  difficulty: QuestionDifficulty;
+  status: QuestionReviewStatus;
+  reviewFeedback: string | null;
+  createdAt: string;
+  track: { slug: string; name: string };
+}
+
+export interface PendingQuestionItem {
+  id: string;
+  title: string;
+  prompt: string;
+  type: QuestionType;
+  difficulty: QuestionDifficulty;
+  codeLanguage: string | null;
+  mcqOptions: string[];
+  mcqCorrectIndex: number | null;
+  mcqExplanation: string | null;
+  idealAnswerPoints: string[];
+  createdAt: string;
+  track: { slug: string; name: string };
+  submittedBy: { id: string; name: string; email: string } | null;
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface CreateQuestionInput {
+  title: string;
+  prompt: string;
+  type: QuestionType;
+  trackId: string;
+  difficulty: QuestionDifficulty;
+  idealAnswerPoints?: string[];
+  codeLanguage?: string;
+  mcqOptions?: string[];
+  mcqCorrectIndex?: number;
+  mcqExplanation?: string;
+}
+
 export const api = {
   register: (data: { email: string; password: string; name: string }) =>
     request<AuthResponse>("/auth/register", {
@@ -135,25 +194,29 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
+  listTracks: () => request<Track[]>("/tracks"),
+
   listQuestions: (params?: {
-    category?: QuestionCategory;
+    trackSlug?: string;
     difficulty?: QuestionDifficulty;
+    type?: QuestionType;
   }) => {
     const search = new URLSearchParams();
-    if (params?.category) search.set("category", params.category);
+    if (params?.trackSlug) search.set("trackSlug", params.trackSlug);
     if (params?.difficulty) search.set("difficulty", params.difficulty);
+    if (params?.type) search.set("type", params.type);
     const qs = search.toString();
     return request<QuestionListItem[]>(`/questions${qs ? `?${qs}` : ""}`);
   },
 
   getQuestion: (id: string) =>
-    request<Pick<Question, "id" | "title" | "prompt" | "category" | "difficulty">>(
-      `/questions/${id}`,
-    ),
+    request<
+      Pick<Question, "id" | "title" | "prompt" | "type" | "difficulty" | "codeLanguage" | "mcqOptions" | "track">
+    >(`/questions/${id}`),
 
   submitAnswer: (
     token: string,
-    data: { questionId: string; answerText: string },
+    data: { questionId: string; answerText?: string; selectedOption?: number },
   ) =>
     request<SubmissionWithEvaluation>(
       "/submissions",
@@ -186,8 +249,59 @@ export const api = {
   listSubmissions: (token: string) =>
     request<SubmissionHistoryItem[]>("/submissions", {}, token),
 
+  getProgress: (token: string) =>
+    request<SubmissionProgress>("/submissions/progress", {}, token),
+
   listInterviews: (token: string) =>
     request<InterviewHistoryItem[]>("/interviews", {}, token),
+
+  createQuestion: (token: string, data: CreateQuestionInput) =>
+    request<InstructorQuestionItem>(
+      "/questions",
+      { method: "POST", body: JSON.stringify(data) },
+      token,
+    ),
+
+  listMyQuestions: (token: string) =>
+    request<InstructorQuestionItem[]>("/questions/mine", {}, token),
+
+  listPendingQuestions: (token: string) =>
+    request<PendingQuestionItem[]>("/questions/pending", {}, token),
+
+  reviewQuestion: (
+    token: string,
+    questionId: string,
+    data: { decision: "approved" | "rejected"; feedback?: string },
+  ) =>
+    request<PendingQuestionItem>(
+      `/questions/${questionId}/review`,
+      { method: "PATCH", body: JSON.stringify(data) },
+      token,
+    ),
+
+  listUsers: (token: string) => request<AdminUserItem[]>("/users", {}, token),
+
+  updateUserRole: (token: string, userId: string, role: UserRole) =>
+    request<AdminUserItem>(
+      `/users/${userId}/role`,
+      { method: "PATCH", body: JSON.stringify({ role }) },
+      token,
+    ),
+
+  synthesizeSpeech: async (token: string, text: string): Promise<Blob> => {
+    const res = await fetch(`${API_URL}/speech/speak`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) {
+      throw new ApiError("Speech synthesis failed", res.status);
+    }
+    return res.blob();
+  },
 };
 
-export type { EvaluationResult };
+export type { EvaluationResult, Track };

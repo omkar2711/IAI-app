@@ -22,8 +22,10 @@ model User {
   role         UserRole  @default(learner)
   createdAt    DateTime  @default(now())
 
-  submissions       Submission[]
-  interviewSessions InterviewSession[]
+  submissions        Submission[]
+  interviewSessions  InterviewSession[]
+  submittedQuestions Question[]         @relation("QuestionSubmittedBy")
+  reviewedQuestions  Question[]         @relation("QuestionReviewedBy")
 
   @@map("users")
 }
@@ -39,10 +41,32 @@ model Rubric {
   @@map("rubrics")
 }
 
-enum QuestionCategory {
+enum TrackGroup {
+  full_stack
   dsa
-  system_design
-  behavioral
+  data_science
+  aptitude
+  general
+}
+
+model Track {
+  id          String     @id @default(uuid())
+  slug        String     @unique
+  name        String
+  group       TrackGroup
+  description String?
+  sortOrder   Int        @default(0) @map("sort_order")
+  createdAt   DateTime   @default(now())
+
+  questions Question[]
+
+  @@map("tracks")
+}
+
+enum QuestionType {
+  code
+  mcq
+  subjective
 }
 
 enum QuestionDifficulty {
@@ -51,17 +75,36 @@ enum QuestionDifficulty {
   hard
 }
 
-model Question {
-  id                 String             @id @default(uuid())
-  title              String
-  prompt             String
-  category           QuestionCategory
-  difficulty         QuestionDifficulty
-  idealAnswerPoints  String[]           @map("ideal_answer_points")
-  rubricId           String             @map("rubric_id")
-  createdAt          DateTime           @default(now())
+enum QuestionReviewStatus {
+  pending
+  approved
+  rejected
+}
 
-  rubric      Rubric       @relation(fields: [rubricId], references: [id])
+model Question {
+  id                String               @id @default(uuid())
+  title             String
+  prompt            String
+  type              QuestionType
+  trackId           String               @map("track_id")
+  difficulty        QuestionDifficulty
+  idealAnswerPoints String[]             @map("ideal_answer_points")
+  codeLanguage      String?              @map("code_language")
+  mcqOptions        String[]             @map("mcq_options")
+  mcqCorrectIndex   Int?                 @map("mcq_correct_index")
+  mcqExplanation    String?              @map("mcq_explanation")
+  rubricId          String?              @map("rubric_id")
+  status            QuestionReviewStatus @default(approved)
+  submittedById     String?              @map("submitted_by_id")
+  reviewedById      String?              @map("reviewed_by_id")
+  reviewFeedback    String?              @map("review_feedback")
+  reviewedAt        DateTime?            @map("reviewed_at")
+  createdAt         DateTime             @default(now())
+
+  track       Track        @relation(fields: [trackId], references: [id])
+  rubric      Rubric?      @relation(fields: [rubricId], references: [id])
+  submittedBy User?        @relation("QuestionSubmittedBy", fields: [submittedById], references: [id])
+  reviewedBy  User?        @relation("QuestionReviewedBy", fields: [reviewedById], references: [id])
   submissions Submission[]
 
   @@map("questions")
@@ -75,12 +118,13 @@ enum SubmissionStatus {
 }
 
 model Submission {
-  id         String           @id @default(uuid())
-  userId     String           @map("user_id")
-  questionId String           @map("question_id")
-  answerText String           @map("answer_text")
-  status     SubmissionStatus @default(pending)
-  createdAt  DateTime         @default(now())
+  id             String           @id @default(uuid())
+  userId         String           @map("user_id")
+  questionId     String           @map("question_id")
+  answerText     String?          @map("answer_text")
+  selectedOption Int?             @map("selected_option")
+  status         SubmissionStatus @default(pending)
+  createdAt      DateTime         @default(now())
 
   user       User        @relation(fields: [userId], references: [id])
   question   Question    @relation(fields: [questionId], references: [id])

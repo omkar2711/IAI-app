@@ -120,7 +120,7 @@ export default function HistoryPage() {
                   <span>
                     <span className="font-medium">{s.question.title}</span>{" "}
                     <span className="text-black/50 dark:text-white/50">
-                      &middot; {s.question.category.replace("_", " ")} &middot;{" "}
+                      &middot; {s.question.track.name} &middot;{" "}
                       {formatDate(s.createdAt)}
                     </span>
                   </span>
@@ -132,14 +132,52 @@ export default function HistoryPage() {
                 </button>
                 {expandedSubmission === s.id && (
                   <div className="border-t border-black/10 px-4 pb-4 dark:border-white/10">
-                    <p className="mt-4 whitespace-pre-wrap text-sm text-black/70 dark:text-white/70">
-                      {s.answerText}
-                    </p>
+                    {s.question.type === "code" ? (
+                      <pre className="mt-4 overflow-x-auto rounded bg-black/5 p-3 text-xs dark:bg-white/10">
+                        <code>{s.answerText}</code>
+                      </pre>
+                    ) : s.question.type === "mcq" ? (
+                      <div className="mt-4 text-sm">
+                        <p>
+                          <span className="font-medium">Selected: </span>
+                          {s.selectedOption !== null
+                            ? s.question.mcqOptions[s.selectedOption]
+                            : "—"}
+                        </p>
+                        {s.evaluation && (
+                          <p
+                            className={`mt-1 font-medium ${
+                              s.evaluation.overallScore >= 3
+                                ? "text-green-600"
+                                : "text-red-600"
+                            }`}
+                          >
+                            {s.evaluation.overallScore >= 3 ? "Correct" : "Incorrect"}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-4 whitespace-pre-wrap text-sm text-black/70 dark:text-white/70">
+                        {s.answerText}
+                      </p>
+                    )}
                     {s.evaluation && (
                       <EvaluationResultView
                         evaluation={s.evaluation}
                         title="Evaluation"
                       />
+                    )}
+                    {s.question.idealAnswerPoints.length > 0 && (
+                      <div className="mt-4 rounded border border-black/10 p-4 dark:border-white/10">
+                        <h3 className="mb-2 text-sm font-medium">
+                          What a strong answer covers
+                        </h3>
+                        <ul className="list-inside list-disc text-sm text-black/70 dark:text-white/70">
+                          {s.question.idealAnswerPoints.map((point, i) => (
+                            <li key={i}>{point}</li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
                   </div>
                 )}

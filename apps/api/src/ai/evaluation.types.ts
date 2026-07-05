@@ -10,6 +10,7 @@ export interface RubricCompetency {
 export interface EvaluationInput {
   questionTitle: string;
   questionPrompt: string;
+  questionType: 'code' | 'subjective';
   idealAnswerPoints: string[];
   competencies: RubricCompetency[];
   scoreBands: Record<string, string>;

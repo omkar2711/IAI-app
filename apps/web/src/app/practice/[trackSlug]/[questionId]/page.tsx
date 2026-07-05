@@ -2,28 +2,41 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import type { QuestionType } from "@interview-ai/shared-types";
 import { api, ApiError, type SubmissionWithEvaluation } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { EvaluationResultView } from "@/components/evaluation-result";
+import { CodeAnswerEditor } from "@/components/code-answer-editor";
+import { McqAnswer } from "@/components/mcq-answer";
 
 interface QuestionDetail {
   id: string;
   title: string;
   prompt: string;
-  category: string;
+  type: QuestionType;
   difficulty: string;
+  codeLanguage: string | null;
+  mcqOptions: string[];
+  track: { slug: string; name: string };
 }
+
+const TYPE_LABELS: Record<QuestionType, string> = {
+  code: "Code",
+  mcq: "Multiple choice",
+  subjective: "Written",
+};
 
 export default function PracticeQuestionPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ trackSlug: string; questionId: string }>;
 }) {
-  const { id } = use(params);
+  const { trackSlug, questionId } = use(params);
   const { token, user, isLoading: authLoading } = useAuth();
 
   const [question, setQuestion] = useState<QuestionDetail | null>(null);
   const [answerText, setAnswerText] = useState("");
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [submission, setSubmission] = useState<SubmissionWithEvaluation | null>(
     null,
   );
@@ -33,22 +46,23 @@ export default function PracticeQuestionPage({
 
   useEffect(() => {
     api
-      .getQuestion(id)
+      .getQuestion(questionId)
       .then(setQuestion)
       .catch((err) =>
         setLoadError(err instanceof ApiError ? err.message : "Failed to load question"),
       );
-  }, [id]);
+  }, [questionId]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || !question) return;
     setError(null);
     setIsSubmitting(true);
     try {
       const result = await api.submitAnswer(token, {
-        questionId: id,
-        answerText,
+        questionId,
+        answerText: question.type === "mcq" ? undefined : answerText,
+        selectedOption: question.type === "mcq" ? selectedOption ?? undefined : undefined,
       });
       setSubmission(result);
     } catch (err) {
@@ -65,14 +79,17 @@ export default function PracticeQuestionPage({
   if (loadError) return <p className="text-sm text-red-600">{loadError}</p>;
   if (!question) return <p className="text-sm text-black/60 dark:text-white/60">Loading...</p>;
 
+  const canSubmit =
+    question.type === "mcq" ? selectedOption !== null : answerText.trim().length > 0;
+
   return (
     <div>
-      <Link href="/practice" className="text-sm underline">
-        &larr; Back to questions
+      <Link href={`/practice/${trackSlug}`} className="text-sm underline">
+        &larr; Back to {question.track.name}
       </Link>
       <h1 className="mt-3 mb-1 text-xl font-semibold">{question.title}</h1>
       <p className="mb-4 text-sm text-black/50 dark:text-white/50">
-        {question.category.replace("_", " ")} &middot; {question.difficulty}
+        {TYPE_LABELS[question.type]} &middot; {question.difficulty}
       </p>
       <p className="mb-6 whitespace-pre-wrap text-sm leading-relaxed">
         {question.prompt}
@@ -89,18 +106,35 @@ export default function PracticeQuestionPage({
 
       {user && !submission && (
         <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          <textarea
-            className="min-h-40 rounded border border-black/15 px-3 py-2 text-sm dark:border-white/15 dark:bg-transparent"
-            placeholder="Write your answer here..."
-            value={answerText}
-            onChange={(e) => setAnswerText(e.target.value)}
-            minLength={10}
-            required
-          />
+          {question.type === "code" && (
+            <CodeAnswerEditor
+              value={answerText}
+              onChange={setAnswerText}
+              defaultLanguage={question.codeLanguage ?? "javascript"}
+            />
+          )}
+          {question.type === "mcq" && (
+            <McqAnswer
+              options={question.mcqOptions}
+              selected={selectedOption}
+              onSelect={setSelectedOption}
+            />
+          )}
+          {question.type === "subjective" && (
+            <textarea
+              className="min-h-40 rounded border border-black/15 px-3 py-2 text-sm dark:border-white/15 dark:bg-transparent"
+              placeholder="Write your answer here..."
+              value={answerText}
+              onChange={(e) => setAnswerText(e.target.value)}
+              minLength={10}
+              required
+            />
+          )}
+
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !canSubmit}
             className="self-start rounded bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black"
           >
             {isSubmitting ? "Scoring your answer..." : "Submit answer"}
@@ -109,7 +143,21 @@ export default function PracticeQuestionPage({
       )}
 
       {submission?.evaluation && (
-        <EvaluationResultView evaluation={submission.evaluation} />
+        <>
+          <EvaluationResultView evaluation={submission.evaluation} />
+          {submission.idealAnswerPoints.length > 0 && (
+            <div className="mt-6 rounded border border-black/10 p-4 dark:border-white/10">
+              <h3 className="mb-2 text-sm font-medium">
+                What a strong answer covers
+              </h3>
+              <ul className="list-inside list-disc text-sm text-black/70 dark:text-white/70">
+                {submission.idealAnswerPoints.map((point, i) => (
+                  <li key={i}>{point}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

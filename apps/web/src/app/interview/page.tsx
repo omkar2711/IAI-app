@@ -38,6 +38,15 @@ export default function InterviewPage() {
   const [stage, setStage] = useState<Stage>({ name: "setup" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [speechSupported, setSpeechSupported] = useState(true);
+
+  useEffect(() => {
+    const w = window as unknown as {
+      SpeechRecognition?: unknown;
+      webkitSpeechRecognition?: unknown;
+    };
+    setSpeechSupported(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -129,6 +138,16 @@ export default function InterviewPage() {
     );
   }
 
+  if (!speechSupported) {
+    return (
+      <p className="rounded border border-black/10 p-4 text-sm dark:border-white/10">
+        This interview is answered entirely by voice and requires a browser
+        with speech recognition support — please use Chrome or Edge to
+        continue.
+      </p>
+    );
+  }
+
   if (stage.name === "completed") {
     return (
       <div>
@@ -151,6 +170,7 @@ export default function InterviewPage() {
         cameraStream={cameraStream}
         isSubmitting={isSubmitting}
         error={error}
+        token={token}
         onSubmitAnswer={onSubmitAnswer}
       />
     );

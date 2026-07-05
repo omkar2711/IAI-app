@@ -18,6 +18,7 @@ export class EvaluationService {
     return this.provider.evaluate({
       questionTitle: question.title,
       questionPrompt: question.prompt,
+      questionType: question.type === 'code' ? 'code' : 'subjective',
       idealAnswerPoints: question.idealAnswerPoints,
       competencies: rubric.competencies as unknown as RubricCompetency[],
       scoreBands: rubric.scoreBands as Record<string, string>,

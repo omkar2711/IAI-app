@@ -3,7 +3,9 @@ import * as bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-const DEV_SEED_PASSWORD = "ChangeMe123!";
+// Local dev default. In production set SEED_PASSWORD so the seeded
+// admin/instructor accounts don't ship with a publicly-known password.
+const SEED_PASSWORD = process.env.SEED_PASSWORD ?? "ChangeMe123!";
 
 async function seedRoleAccount(role: UserRole, envVar: string) {
   const email = (process.env[envVar] ?? "").split(",")[0]?.trim();
@@ -12,7 +14,7 @@ async function seedRoleAccount(role: UserRole, envVar: string) {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(DEV_SEED_PASSWORD, 10);
+  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
   await prisma.user.upsert({
     where: { email },
     update: { role },
@@ -24,7 +26,7 @@ async function seedRoleAccount(role: UserRole, envVar: string) {
     },
   });
   console.log(
-    `Seeded ${role} account: ${email} / password: ${DEV_SEED_PASSWORD}`,
+    `Seeded ${role} account: ${email} / password: ${SEED_PASSWORD}`,
   );
 }
 

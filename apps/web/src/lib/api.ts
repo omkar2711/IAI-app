@@ -246,6 +246,9 @@ export const api = {
       token,
     ),
 
+  getInterview: (token: string, sessionId: string) =>
+    request<InterviewHistoryItem>(`/interviews/${sessionId}`, {}, token),
+
   listSubmissions: (token: string) =>
     request<SubmissionHistoryItem[]>("/submissions", {}, token),
 
